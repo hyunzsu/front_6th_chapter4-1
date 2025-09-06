@@ -1,0 +1,41 @@
+import { registerGlobalEvents } from "./utils";
+import { initRender } from "./render";
+import { registerAllEvents } from "./events";
+import { loadCartFromStorage } from "./services";
+import { router } from "./router";
+import { BASE_URL } from "./constants.js";
+import { productStore } from "./stores/productStore.js";
+import { PRODUCT_ACTIONS } from "./stores/actionTypes.js";
+
+const enableMocking = () =>
+  import("./mocks/browser.js").then(({ worker }) =>
+    worker.start({
+      serviceWorker: {
+        url: `${BASE_URL}mockServiceWorker.js`,
+      },
+      onUnhandledRequest: "bypass",
+    }),
+  );
+
+function hydrateFromServer() {
+  if (typeof window !== "undefined" && window.__INITIAL_DATA__) {
+    const data = window.__INITIAL_DATA__;
+    productStore.dispatch({ type: PRODUCT_ACTIONS.SETUP, payload: data });
+    delete window.__INITIAL_DATA__;
+  }
+}
+
+function main() {
+  hydrateFromServer();
+  registerAllEvents();
+  registerGlobalEvents();
+  loadCartFromStorage();
+  initRender();
+  router.start();
+}
+
+if (import.meta.env.DEV || (typeof window !== "undefined" && window.location.hostname === "localhost")) {
+  enableMocking().then(main);
+} else {
+  main();
+}
